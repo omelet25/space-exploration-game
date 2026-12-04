@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Farlight Survey: a 2D space exploration game about fuel, inertia and a well-kept survey log.">
+<title>Farlight Survey — a space exploration game</title>
+<!--
+  Farlight Survey: chart a forgotten star system in a ship with real
+  inertia, a finite fuel tank and a ticking mission clock. Scan the
+  bodies around the star Farlight, land your surveys, and write what
+  you find into the survey log — every discovery changes what you can
+  do next. Everything on this page is a local file; the game makes no
+  network request and plays entirely offline.
+-->
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #04060d;
+    height: 100%;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  canvas {
+    display: block;
+    width: min(100vw, 177.78vh);
+    height: auto;
+    aspect-ratio: 16 / 9;
+    background: #04060d;
+    box-shadow: 0 0 80px rgba(30, 60, 140, 0.35);
+    cursor: crosshair;
+  }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="720"></canvas>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
