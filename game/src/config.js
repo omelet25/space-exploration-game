@@ -30,12 +30,18 @@ export const TANKS = {
 
 // Autopilot is the mouse's half of the controls: click a body and the ship
 // flies itself there on a thrifty arc, though never quite as fast as a
-// pilot who trusts the manual thrusters.
+// pilot who trusts the manual thrusters. It parks off a body's edge, at
+// a standoff the hull can actually reach, instead of pressing against
+// the surface it can never pass.
 export const AUTOPILOT = {
   cruiseAccel: 105,
-  arrivalRadius: 46,       // start braking inside this distance
-  stopRadius: 6,           // close enough counts as arrived
+  cruiseSpeed: 100,        // fastest the flight computer will ever fly
+  approachSlope: 0.8,      // wanted speed per px of room left to brake in
+  standoff: 18,            // bodies are parked this far off their edge
+  stopRadius: 6,           // this close to the parking shell counts as arrived
   stopSpeed: 9,
+  clearance: 16,           // extra room the flight computer gives bodies in its way
+  lookahead: 70,           // how far out a body in the way starts bending the course
 };
 
 // The mission clock never stops, and the voyage is scored on what was
