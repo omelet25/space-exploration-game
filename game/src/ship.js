@@ -89,26 +89,65 @@ export function stepShip(ship, controls, dt, chart) {
 // current course: aim the nose along the burn the ship needs, and burn
 // just hard enough to arrive slow rather than fast. The desired velocity
 // shrinks as the target nears, so the ship settles instead of orbiting.
-export function autopilotControls(ship, autopilot) {
+// `obstacles` are the solid bodies it must not fly through on the way;
+// one lying close ahead bends the wanted velocity around itself, so a
+// straight-line course no longer clips whatever sits between the ship
+// and its destination.
+export function autopilotControls(ship, autopilot, obstacles = []) {
   const idle = { turn: 0, main: 0, lateral: 0 };
   if (!ship.course) return idle;
   const dx = ship.course.x - ship.x;
   const dy = ship.course.y - ship.y;
   const dist = Math.hypot(dx, dy);
-  // A course to a body is flown to its edge, not its centre: the hull
-  // would stop the ship there anyway, so the computer plans for it.
+  // A course to a body is parked off its edge, not flown into it: the
+  // hull stops the ship a few px short of the surface whatever happens,
+  // so a course that only counted as arrived at the surface itself
+  // would never end — the computer would lean on the body and burn the
+  // tank dry against it. The parking shell sits at a standoff the ship
+  // can genuinely reach, well inside survey range, and the room left
+  // to travel is measured to that shell.
   const edge = ship.course.edge ?? 0;
-  const room = Math.max(0, dist - edge);
+  const standoff = edge > 0 ? autopilot.standoff : 0;
+  const room = dist - edge - standoff;
   const speed = shipSpeed(ship);
   if (room < autopilot.stopRadius && speed < autopilot.stopSpeed) {
     ship.course = null;
     return idle;
   }
   // Wanted velocity: toward the target, capped by how much room is left
-  // to brake in — the closer the target, the gentler the approach.
-  const wantSpeed = Math.min(120, Math.max(10, room * 0.9));
-  const wvx = (dx / (dist || 1)) * wantSpeed;
-  const wvy = (dy / (dist || 1)) * wantSpeed;
+  // to brake in — the closer the shell, the gentler the approach, down
+  // to a dead stop on it. There is no minimum speed: a floor here would
+  // keep the ship pressing inward long after it should be parked.
+  const wantSpeed = Math.min(autopilot.cruiseSpeed, Math.max(0, room) * autopilot.approachSlope);
+  let wvx = (dx / (dist || 1)) * wantSpeed;
+  let wvy = (dy / (dist || 1)) * wantSpeed;
+  // Bodies in the way push the wanted velocity sideways around
+  // themselves: the nearer the ship would pass, the harder the push,
+  // fading out at the lookahead so distant bodies change nothing. Only
+  // a body the course line actually passes close by counts — measured
+  // against the line to the target, not just the ship's position, so
+  // the body the ship has just left does not shove it for leaving.
+  for (const ob of obstacles) {
+    const ox = ship.x - ob.x;
+    const oy = ship.y - ob.y;
+    const od = Math.hypot(ox, oy);
+    const clear = ob.radius + SHIP.radius + autopilot.clearance;
+    if (od < 1 || od >= clear + autopilot.lookahead) continue;
+    const along = Math.max(0, Math.min(1,
+      ((ob.x - ship.x) * dx + (ob.y - ship.y) * dy) / ((dist || 1) * (dist || 1))));
+    if (Math.hypot(ship.x + dx * along - ob.x, ship.y + dy * along - ob.y) >= clear) continue;
+    const push = (1 - Math.max(0, od - clear) / autopilot.lookahead) * wantSpeed;
+    wvx += (ox / od) * push;
+    wvy += (oy / od) * push;
+  }
+  // Deflection steers the burn; it never adds to it. Whatever the
+  // pushes summed to, the ship is not asked to fly faster than the
+  // approach speed the room ahead allows.
+  const wanted = Math.hypot(wvx, wvy);
+  if (wanted > wantSpeed && wanted > 0) {
+    wvx *= wantSpeed / wanted;
+    wvy *= wantSpeed / wanted;
+  }
   const dvx = wvx - ship.vx;
   const dvy = wvy - ship.vy;
   const dv = Math.hypot(dvx, dvy);
