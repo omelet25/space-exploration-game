@@ -206,6 +206,17 @@ function finishMission(outcome) {
 
 // ---- flight simulation ---------------------------------------------------
 
+// What the flight computer must not fly through: every solid body on
+// the chart except the one the course is laid in for.
+function courseObstacles(course) {
+  const bodies = [
+    { x: state.star.x, y: state.star.y, radius: state.star.radius },
+    state.world.anchorage,
+    ...state.world.sites,
+  ];
+  return bodies.filter((body) => Math.hypot(body.x - course.x, body.y - course.y) > 1);
+}
+
 // One fixed step of the voyage: orders in, physics on, consequences out.
 function update(dt) {
   const ship = state.ship;
@@ -218,7 +229,20 @@ function update(dt) {
   const braking = anyHeld(input, ['KeyS', 'ArrowDown']);
   if (turn !== 0 || mainBurn > 0 || lateral !== 0 || braking) ship.course = null;
 
-  const controls = ship.course ? autopilotControls(ship, AUTOPILOT) : { turn, main: mainBurn, lateral };
+  let controls;
+  if (ship.course) {
+    const course = ship.course;
+    controls = autopilotControls(ship, AUTOPILOT, courseObstacles(course));
+    // The flight computer letting go of a course means it has parked
+    // the ship off the body it was sent to: say so, so the pilot knows
+    // the survey can begin.
+    if (!ship.course && course.siteId) {
+      const site = siteById(state.world, course.siteId);
+      if (site) setMessage(`Holding off ${site.name} — in survey range.`);
+    }
+  } else {
+    controls = { turn, main: mainBurn, lateral };
+  }
   stepShip(ship, controls, dt, CHART);
 
   // Retro burn: S kills velocity directly and pays for the privilege.
